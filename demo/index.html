@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChatAnchor 在线演示 — AI 长对话目录导航与 Markdown 导出</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --card: #0f172a;
+      --border: rgba(148, 163, 184, 0.16);
+      --indigo: #6366f1;
+      --indigo-light: #a5b4fc;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 30% 0%, #17153b 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.65;
+      padding: 32px 370px 80px 28px;
+    }
+    @media (max-width: 1024px) {
+      body { padding: 24px 20px 80px; }
+    }
+
+    .main-col {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    .hero {
+      margin-bottom: 26px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.16);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      color: var(--indigo-light);
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .hero h1 {
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .hero p {
+      color: var(--muted);
+      font-size: 14.5px;
+    }
+
+    .demo-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .btn {
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #1e293b;
+      color: var(--text);
+      transition: all 0.14s;
+    }
+    .btn:hover { border-color: #818cf8; color: #fff; }
+    .btn-primary {
+      background: linear-gradient(135deg, #6366f1, #4f46e5);
+      border-color: transparent;
+      color: #fff;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+
+    /* Simulated AI Thread */
+    .chat-thread {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .msg-user {
+      align-self: flex-end;
+      max-width: 88%;
+      background: linear-gradient(135deg, #312e81, #1e1b4b);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      padding: 13px 16px;
+      border-radius: 14px 14px 4px 14px;
+      font-size: 14.5px;
+      color: #eef2ff;
+    }
+    .msg-assistant {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.5);
+    }
+    .msg-assistant h2 {
+      font-size: 17px;
+      color: #e0e7ff;
+      margin-top: 4px;
+    }
+    .msg-assistant h3 {
+      font-size: 15px;
+      color: #c7d2fe;
+      margin-top: 4px;
+    }
+    .msg-assistant p, .msg-assistant li {
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+    .msg-assistant ul {
+      padding-left: 20px;
+    }
+    pre {
+      background: #020617;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin: 4px 0;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+    }
+    th { background: rgba(30, 41, 59, 0.8); color: #e2e8f0; }
+
+    /* Live Markdown Preview Modal */
+    .md-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2147483645;
+      padding: 20px;
+    }
+    .md-modal[hidden] { display: none; }
+    .md-dialog {
+      width: 100%;
+      max-width: 720px;
+      background: #0f172a;
+      border: 1px solid rgba(129, 140, 248, 0.4);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 84vh;
+    }
+    .md-dialog-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .md-textarea {
+      width: 100%;
+      height: 380px;
+      background: #020617;
+      color: #a5f3fc;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      resize: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="main-col">
+    <div class="hero">
+      <div class="badge">⚓ 零依赖 · 支持 ChatGPT / Claude / DeepSeek / Gemini / Kimi · 快捷键 Alt+K</div>
+      <h1>ChatAnchor 交互式长对话实验室</h1>
+      <p>
+        右侧已实时挂载扩展同款 <strong>Shadow-DOM 悬浮目录大纲</strong>：试试点击任意轮次平滑跳转、点亮 ★ 星标筛选、点击蓝色代码胶囊一键复制代码，或将整段长对话导出为干净的 Markdown！
+      </p>
+      <div class="demo-toolbar">
+        <button class="btn btn-primary" id="btn-preview-md">📄 预览导出的干净 Markdown</button>
+        <button class="btn" id="btn-add-turn">➕ 模拟发送新一轮追问（实时热更新目录）</button>
+        <button class="btn" id="btn-toggle-dock">☰ 切换迷你刻度条 / 展开抽屉 (Alt+K)</button>
+      </div>
+    </div>
+
+    <div class="chat-thread" id="demo-thread">
+      <!-- Turn 1 -->
+      <div class="msg-user" data-chat-role="user">
+        我们需要在 API 网关层设计一个高并发分布式限流器，对比一下令牌桶和滑动窗口算法在 Redis 下的取舍？
+      </div>
+      <div class="msg-assistant" data-chat-role="assistant">
+        <h2>限流算法核心对比</h2>
+        <p>在高并发网关场景下，<strong>令牌桶（Token Bucket）</strong>与<strong>滑动日志/窗口（Sliding Window）</strong>各有优劣：</p>
+        <table>
+          <thead>
+            <tr>
+              <th>维度</th>
+              <th>令牌桶 (Token Bucket)</th>
+              <th>滑动窗口 (Sliding Window)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>突发流量容忍度</td>
+              <td>允许桶容量内的合法突发请求</td>
+              <td>严格限制窗口内总请求数</td>
+            </tr>
+            <tr>
+              <td>Redis 内存开销</td>
+              <td>极低（每个 Key 仅存 2 个数值）</td>
+              <td>中等（ZSET 需存储时间戳或分桶计数）</td>
+            </tr>
+          </tbody>
+        </table>
+        <h3>选型建议</h3>
+        <ul>
+          <li>面向外部开放 API：优先推荐 <strong>Redis + Lua 原子令牌桶</strong>，兼顾突发体验与 O(1) 内存占用。</li>
+          <li>面向短信/支付防刷接口：推荐严格滑动窗口。</li>
+        </ul>
+      </div>
+
+      <!-- Turn 2 -->
+      <div class="msg-user" data-chat-role="user">
+        请写出生产可用的 Redis Lua 原子令牌桶脚本，避免时钟漂移问题。
+      </div>
+      <div class="msg-assistant" data-chat-role="assistant">
+        <h2>基于 Redis TIME 的无漂移 Lua 令牌桶</h2>
+        <p>直接调用 <code> redis.call('TIME') </code> 获取 Redis 服务端单调时间，避免多台网关节点 NTP 时钟不一致：</p>
+        <pre><code class="language-lua">local key = KEYS[1]
+local capacity = tonumber(ARGV[1])
+local rate = tonumber(ARGV[2])
+local requested = tonumber(ARGV[3])
+
+local now_res = redis.call('TIME')
+local now_ms = tonumber(now_res[1]) * 1000 + math.floor(tonumber(now_res[2]) / 1000)
+
+local data = redis.call('HMGET', key, 'tokens', 'last_ms')
+local tokens = tonumber(data[1]) or capacity
+local last_ms = tonumber(data[2]) or now_ms
+
+local delta = math.max(0, now_ms - last_ms)
+tokens = math.min(capacity, tokens + (delta / 1000.0) * rate)
+
+if tokens >= requested then
+  tokens = tokens - requested
+  redis.call('HMSET', key, 'tokens', tokens, 'last_ms', now_ms)
+  redis.call('PEXPIRE', key, math.ceil((capacity / rate) * 2000))
+  return {1, math.floor(tokens)}
+end
+return {0, math.floor(tokens)}</code></pre>
+      </div>
+
+      <!-- Turn 3 -->
+      <div class="msg-user" data-chat-role="user">
+        很好！接下来用 Python FastAPI 封装一个异步中间件来调用这个 Lua 脚本，并返回标准的 X-RateLimit 响应头。
+      </div>
+      <div class="msg-assistant" data-chat-role="assistant">
+        <h2>FastAPI 异步限流中间件实现</h2>
+        <p>启动时通过 <code>register_script</code> 缓存 SHA1 摘要（自动使用 <code>EVALSHA</code> 降低带宽）：</p>
+        <pre><code class="language-python">from fastapi import FastAPI, Request, Response
+from starlette.middleware.base import BaseHTTPMiddleware
+import redis.asyncio as redis
+
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    def __init__(self, app: FastAPI, redis_url: str, capacity: int = 60, rate: float = 10.0):
+        super().__init__(app)
+        self.redis = redis.from_url(redis_url, decode_responses=True)
+        self.capacity = capacity
+        self.rate = rate
+        self.lua = self.redis.register_script(TOKEN_BUCKET_LUA)
+
+    async def dispatch(self, request: Request, call_next):
+        client_ip = request.client.host if request.client else "unknown"
+        allowed, remaining = await self.lua(
+            keys=[f"rl:{client_ip}"],
+            args=[self.capacity, self.rate, 1],
+        )
+        if not allowed:
+            return Response("Too Many Requests", status_code=429)
+        response = await call_next(request)
+        response.headers["X-RateLimit-Remaining"] = str(remaining)
+        return response</code></pre>
+      </div>
+
+      <!-- Turn 4 -->
+      <div class="msg-user" data-chat-role="user">
+        后端 PostgreSQL 审计日志表每天新增 800 万行，按 tenant_id + created_at 范围查询越来越慢，该怎么建索引和分区？
+      </div>
+      <div class="msg-assistant" data-chat-role="assistant">
+        <h2>PostgreSQL 按月声明式分区 + 复合覆盖索引</h2>
+        <h3>1. 声明式范围分区表结构</h3>
+        <p>使用原生 <code>PARTITION BY RANGE (created_at)</code> 配合复合 B-Tree 索引，能让查询优化器直接剪枝历史月份分区：</p>
+        <pre><code class="language-sql">CREATE TABLE audit_events (
+    id BIGSERIAL,
+    tenant_id UUID NOT NULL,
+    action VARCHAR(64) NOT NULL,
+    payload JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (tenant_id, created_at, id)
+) PARTITION BY RANGE (created_at);
+
+CREATE TABLE audit_events_2026_12
+    PARTITION OF audit_events
+    FOR VALUES FROM ('2026-12-01') TO ('2027-01-01');
+
+CREATE INDEX idx_audit_tenant_action
+    ON audit_events (tenant_id, created_at DESC)
+    INCLUDE (action);</code></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Markdown Preview Modal -->
+  <div class="md-modal" id="md-modal" hidden>
+    <div class="md-dialog">
+      <div class="md-dialog-head">
+        <strong>📄 ChatAnchor 导出的 GitHub-Flavored Markdown 预览</strong>
+        <button class="btn" id="btn-close-modal">关闭</button>
+      </div>
+      <textarea class="md-textarea" id="md-preview-text" readonly></textarea>
+    </div>
+  </div>
+
+  <script src="../src/core/chat-parser.js"></script>
+  <script src="../src/ui/anchor-dock.js"></script>
+  <script>
+    (function () {
+      const Core = window.ChatAnchorCore;
+      const Dock = window.ChatAnchorDock;
+      const threadEl = document.getElementById('demo-thread');
+
+      // Pre-star Turn 2 so visitor immediately sees golden star filtering in action
+      const initialTurns = Core.parseConversation(document);
+      const initialStar = initialTurns[1] ? [initialTurns[1].turnId] : [];
+
+      const dock = Dock.mount({
+        openShadow: true,
+        settings: {
+          enabled: true,
+          defaultExpanded: true,
+          showHeadings: true,
+          showCodeBadges: true,
+          includeFrontmatter: true
+        },
+        initialStars: initialStar
+      });
+
+      document.getElementById('btn-toggle-dock').addEventListener('click', function () {
+        dock.toggleExpanded();
+      });
+
+      const modalEl = document.getElementById('md-modal');
+      const previewTextEl = document.getElementById('md-preview-text');
+
+      document.getElementById('btn-preview-md').addEventListener('click', function () {
+        previewTextEl.value = dock.exportMarkdown('all');
+        modalEl.hidden = false;
+      });
+
+      document.getElementById('btn-close-modal').addEventListener('click', function () {
+        modalEl.hidden = true;
+      });
+
+      let extraCount = 0;
+      document.getElementById('btn-add-turn').addEventListener('click', function () {
+        extraCount++;
+        const u = document.createElement('div');
+        u.className = 'msg-user';
+        u.setAttribute('data-chat-role', 'user');
+        u.textContent = '追问 #' + extraCount + '：如果 Redis 集群短暂抖动不可用，限流中间件如何优雅降级？';
+
+        const a = document.createElement('div');
+        a.className = 'msg-assistant';
+        a.setAttribute('data-chat-role', 'assistant');
+        a.innerHTML =
+          '<h2>本地内存熔断降级策略（Fail-Open + 本地令牌桶兜底）</h2>' +
+          '<p>捕获 <code>RedisError</code> 超时异常后，自动切换至进程内轻量令牌桶兜底 5 秒，避免网关雪崩：</p>' +
+          '<pre><code class="language-typescript">export function fallbackAllow(ip: string, limit = 20): boolean {\n  const bucket = localCache.get(ip) ?? limit;\n  if (bucket <= 0) return false;\n  localCache.set(ip, bucket - 1);\n  return true;\n}</code></pre>';
+
+        threadEl.appendChild(u);
+        threadEl.appendChild(a);
+        u.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    })();
+  </script>
+</body>
+</html>

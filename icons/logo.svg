@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#3730a3" />
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)" />
+  <!-- Left vertical timeline spine -->
+  <rect x="33" y="28" width="8" height="72" rx="4" fill="#c7d2fe" opacity="0.85" />
+  <circle cx="37" cy="38" r="7" fill="#ffffff" />
+  <circle cx="37" cy="64" r="7" fill="#fbbf24" />
+  <circle cx="37" cy="90" r="7" fill="#ffffff" />
+  <!-- Right outline bars -->
+  <rect x="52" y="33" width="44" height="10" rx="5" fill="#ffffff" />
+  <rect x="52" y="59" width="36" height="10" rx="5" fill="#fde68a" />
+  <rect x="52" y="85" width="42" height="10" rx="5" fill="#e0e7ff" />
+</svg>

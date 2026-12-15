@@ -1,0 +1,26 @@
+{
+  "name": "chat-anchor",
+  "version": "1.0.0",
+  "description": "Floating turn outline, minimap rail, code extractor, and clean GFM Markdown exporter for ChatGPT, Claude, DeepSeek, Gemini, Kimi, and Qwen (Manifest V3, zero dependencies).",
+  "private": false,
+  "license": "MIT",
+  "main": "src/core/chat-parser.js",
+  "scripts": {
+    "test": "node tests/test_parser.js",
+    "icons": "python scripts/generate_icons.py",
+    "pack": "python scripts/package_release.py"
+  },
+  "keywords": [
+    "browser-extension",
+    "chrome-extension",
+    "manifest-v3",
+    "chatgpt",
+    "claude",
+    "deepseek",
+    "gemini",
+    "kimi",
+    "markdown-exporter",
+    "table-of-contents",
+    "ai-tools"
+  ]
+}

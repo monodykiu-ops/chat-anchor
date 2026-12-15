@@ -1,0 +1,58 @@
+{
+  "manifest_version": 3,
+  "name": "ChatAnchor — AI 长对话悬浮目录导航与 Markdown 导出",
+  "short_name": "ChatAnchor",
+  "version": "1.0.0",
+  "description": "为 ChatGPT、Claude、DeepSeek、Gemini、Kimi、通义千问等 AI 对话生成侧边悬浮目录刻度条，支持秒级跳转、重点收藏、代码提取与一键导出干净的 Markdown。",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "background": {
+    "service_worker": "src/background/service-worker.js"
+  },
+  "action": {
+    "default_title": "ChatAnchor — AI 对话目录导航",
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://claude.ai/*",
+        "https://chat.deepseek.com/*",
+        "https://gemini.google.com/*",
+        "https://kimi.moonshot.cn/*",
+        "https://kimi.com/*",
+        "https://www.kimi.com/*",
+        "https://chat.qwen.ai/*",
+        "https://tongyi.aliyun.com/*",
+        "https://qianwen.com/*",
+        "https://www.qianwen.com/*",
+        "https://www.doubao.com/*",
+        "https://doubao.com/*",
+        "https://grok.com/*",
+        "https://www.grok.com/*"
+      ],
+      "js": [
+        "src/core/chat-parser.js",
+        "src/ui/anchor-dock.js",
+        "src/content/content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

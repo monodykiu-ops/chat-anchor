@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChatAnchor</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="logo-box">⚓</div>
+        <div>
+          <h1 class="brand-title">ChatAnchor</h1>
+          <p class="brand-sub">AI 长对话目录导航 &amp; Markdown 导出</p>
+        </div>
+      </div>
+      <label class="switch" title="启用/暂停侧边悬浮导航">
+        <input type="checkbox" id="toggle-enabled" checked />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <div class="status-card" id="status-card">
+      <div class="status-top">
+        <span class="platform-pill" id="platform-label">未在 AI 对话页</span>
+        <button class="btn-mini" id="btn-toggle-drawer">展开/收起目录</button>
+      </div>
+      <div class="metrics">
+        <div class="metric">
+          <strong id="m-turns">0</strong>
+          <span>对话轮次</span>
+        </div>
+        <div class="metric">
+          <strong id="m-stars">0</strong>
+          <span>星标重点</span>
+        </div>
+        <div class="metric">
+          <strong id="m-codes">0</strong>
+          <span>代码块</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <section class="section">
+      <div class="section-title">一键导出当前对话</div>
+      <div class="action-grid">
+        <button class="btn-primary" id="btn-copy-all">📋 复制完整 Markdown</button>
+        <button class="btn-secondary" id="btn-copy-codes">💻 仅复制全部代码块</button>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-title">显示与导出偏好</div>
+      <div class="pref-list">
+        <label class="pref-row">
+          <div>
+            <div class="pref-name">打开页面时默认展开目录抽屉</div>
+            <div class="pref-desc">关闭时默认显示为右侧迷你悬浮刻度条</div>
+          </div>
+          <input type="checkbox" class="accent-check" id="pref-expanded" />
+        </label>
+
+        <label class="pref-row">
+          <div>
+            <div class="pref-name">显示 AI 回复内的子标题大纲</div>
+            <div class="pref-desc">提取 H1–H4 章节并支持点击精确定位</div>
+          </div>
+          <input type="checkbox" class="accent-check" id="pref-headings" checked />
+        </label>
+
+        <label class="pref-row">
+          <div>
+            <div class="pref-name">显示代码块标签（点击秒复制）</div>
+            <div class="pref-desc">在目录卡片展示语言与行数快捷胶囊</div>
+          </div>
+          <input type="checkbox" class="accent-check" id="pref-codes" checked />
+        </label>
+
+        <label class="pref-row">
+          <div>
+            <div class="pref-name">导出 Markdown 包含 YAML Frontmatter</div>
+            <div class="pref-desc">适配 Obsidian / Notion / Hugo 笔记元数据</div>
+          </div>
+          <input type="checkbox" class="accent-check" id="pref-frontmatter" checked />
+        </label>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>快捷键：<kbd>Alt+K</kbd> 开关目录 · <kbd>Alt+↑/↓</kbd> 切换轮次</span>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
