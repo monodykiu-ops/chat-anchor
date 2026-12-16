@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChatAnchor</title>
+  <title>ChatAnchor v1.1</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
@@ -12,8 +12,8 @@
       <div class="brand">
         <div class="logo-box">⚓</div>
         <div>
-          <h1 class="brand-title">ChatAnchor</h1>
-          <p class="brand-sub">AI 长对话目录导航 &amp; Markdown 导出</p>
+          <h1 class="brand-title">ChatAnchor <span class="ver-tag">v1.1</span></h1>
+          <p class="brand-sub">AI 长对话大纲 · 批注 · 公式/思考链导出</p>
         </div>
       </div>
       <label class="switch" title="启用/暂停侧边悬浮导航">
@@ -24,21 +24,25 @@
 
     <div class="status-card" id="status-card">
       <div class="status-top">
-        <span class="platform-pill" id="platform-label">未在 AI 对话页</span>
-        <button class="btn-mini" id="btn-toggle-drawer">展开/收起目录</button>
+        <span class="platform-pill" id="platform-label">检测当前标签页…</span>
+        <button class="btn-mini" id="btn-toggle-drawer">展开/挂载目录</button>
       </div>
       <div class="metrics">
         <div class="metric">
           <strong id="m-turns">0</strong>
-          <span>对话轮次</span>
+          <span>轮次</span>
         </div>
         <div class="metric">
           <strong id="m-stars">0</strong>
-          <span>星标重点</span>
+          <span>星标/批注</span>
         </div>
         <div class="metric">
           <strong id="m-codes">0</strong>
           <span>代码块</span>
+        </div>
+        <div class="metric">
+          <strong id="m-tokens">0</strong>
+          <span>预估 Token</span>
         </div>
       </div>
     </div>
@@ -48,8 +52,18 @@
     <section class="section">
       <div class="section-title">一键导出当前对话</div>
       <div class="action-grid">
-        <button class="btn-primary" id="btn-copy-all">📋 复制完整 Markdown</button>
-        <button class="btn-secondary" id="btn-copy-codes">💻 仅复制全部代码块</button>
+        <button class="btn-primary" id="btn-copy-all">📋 复制 Markdown</button>
+        <button class="btn-secondary" id="btn-copy-json">{} 复制 JSON</button>
+        <button class="btn-secondary" id="btn-copy-codes">💻 仅提取代码</button>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-title">推理模型思考链（DeepSeek-R1 / Claude / o3）导出策略</div>
+      <div class="seg-group" id="thinking-mode-group">
+        <button class="seg-pill active" data-think="collapsible">💭 折叠 &lt;details&gt;</button>
+        <button class="seg-pill" data-think="exclude">✂️ 仅保留正文</button>
+        <button class="seg-pill" data-think="inline">📝 引用块展开</button>
       </div>
     </section>
 
@@ -59,31 +73,31 @@
         <label class="pref-row">
           <div>
             <div class="pref-name">打开页面时默认展开目录抽屉</div>
-            <div class="pref-desc">关闭时默认显示为右侧迷你悬浮刻度条</div>
+            <div class="pref-desc">关闭时默认显示为右侧极简悬浮刻度条</div>
           </div>
           <input type="checkbox" class="accent-check" id="pref-expanded" />
         </label>
 
         <label class="pref-row">
           <div>
-            <div class="pref-name">显示 AI 回复内的子标题大纲</div>
-            <div class="pref-desc">提取 H1–H4 章节并支持点击精确定位</div>
+            <div class="pref-name">显示子标题大纲与代码块快捷胶囊</div>
+            <div class="pref-desc">点击章节平滑跳转，点击代码胶囊一键复制</div>
           </div>
           <input type="checkbox" class="accent-check" id="pref-headings" checked />
         </label>
 
         <label class="pref-row">
           <div>
-            <div class="pref-name">显示代码块标签（点击秒复制）</div>
-            <div class="pref-desc">在目录卡片展示语言与行数快捷胶囊</div>
+            <div class="pref-name">显示底部快捷追问指令栏</div>
+            <div class="pref-desc">一键向对话框填入总结结论、完整代码等常用追问</div>
           </div>
-          <input type="checkbox" class="accent-check" id="pref-codes" checked />
+          <input type="checkbox" class="accent-check" id="pref-prompts" checked />
         </label>
 
         <label class="pref-row">
           <div>
             <div class="pref-name">导出 Markdown 包含 YAML Frontmatter</div>
-            <div class="pref-desc">适配 Obsidian / Notion / Hugo 笔记元数据</div>
+            <div class="pref-desc">包含标题、来源、轮次数与 Token 统计元数据</div>
           </div>
           <input type="checkbox" class="accent-check" id="pref-frontmatter" checked />
         </label>

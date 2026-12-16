@@ -1,6 +1,11 @@
 /**
- * ChatAnchor Floating Minimap Rail & Outline Drawer (Isolated Shadow-DOM UI)
- * Reusable in both Manifest V3 Content Scripts and the standalone GitHub Pages Demo.
+ * ChatAnchor Floating Minimap Rail & Outline Drawer v1.1.0 (Isolated Shadow-DOM UI)
+ * Features:
+ * - Turn Outline, Scroll-Spy, H1-H4 Sub-heading Jumps, 1-Click Code Block Copy
+ * - Per-Turn Personal Notes (✎ 批注) & Starred Bookmarks (★)
+ * - Live Context Token Estimator (~X.Xk tokens) & Reasoning/Math Indicators
+ * - Quick Follow-up Prompt Snippet Injection Bar
+ * - Clean GFM Markdown (with KaTeX & Thinking modes) and Structured JSON Export
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -32,8 +37,8 @@
     return window;
   }
 
-  function downloadTextFile(filename, content) {
-    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+  function downloadTextFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType || 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -44,6 +49,44 @@
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     }, 150);
+  }
+
+  function injectPromptIntoPageInput(adapter, text) {
+    const selector = (adapter && adapter.inputSelector) || 'textarea, [contenteditable="true"]';
+    const el = document.querySelector(selector);
+    if (!el) return false;
+
+    el.focus();
+    const tag = (el.tagName || '').toLowerCase();
+    if (tag === 'textarea' || tag === 'input') {
+      const prev = el.value ? el.value + '\n' : '';
+      const nextVal = prev + text;
+      const proto =
+        tag === 'textarea' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+      const setter = Object.getOwnPropertyDescriptor(proto, 'value');
+      if (setter && setter.set) {
+        setter.set.call(el, nextVal);
+      } else {
+        el.value = nextVal;
+      }
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, data: text }));
+      return true;
+    }
+
+    if (el.isContentEditable) {
+      let ok = false;
+      try {
+        ok = document.execCommand('insertText', false, text);
+      } catch (_err) {
+        ok = false;
+      }
+      if (!ok) {
+        el.textContent = (el.textContent ? el.textContent + '\n' : '') + text;
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, data: text }));
+      }
+      return true;
+    }
+    return false;
   }
 
   function mount(options) {
@@ -61,7 +104,9 @@
         defaultExpanded: false,
         showHeadings: true,
         showCodeBadges: true,
-        includeFrontmatter: true
+        showPromptBar: true,
+        includeFrontmatter: true,
+        thinkingMode: 'collapsible'
       },
       opts.settings || {}
     );
@@ -72,12 +117,13 @@
     let turns = [];
     let activeTurnIndex = 1;
     let starredIds = new Set(opts.initialStars || []);
+    let notesMap = Object.assign({}, opts.initialNotes || {});
+    let editingNoteTurnId = null;
     let scrollTarget = window;
     let observer = null;
     let scanTimer = null;
     let toastTimer = null;
 
-    // Remove existing instance if remounted
     const oldHost = document.getElementById('chat-anchor-host');
     if (oldHost && oldHost.parentNode) {
       oldHost.parentNode.removeChild(oldHost);
@@ -110,12 +156,11 @@
         gap: 6px;
         padding: 10px 6px;
         border-radius: 14px;
-        background: rgba(15, 23, 42, 0.78);
+        background: rgba(15, 23, 42, 0.8);
         backdrop-filter: blur(10px);
         border: 1px solid rgba(148, 163, 184, 0.22);
         box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
         max-height: 74vh;
-        transition: opacity 0.18s, transform 0.18s;
       }
       .ca-rail-toggle {
         width: 28px;
@@ -148,7 +193,6 @@
       .ca-ticks::-webkit-scrollbar { display: none; }
 
       .ca-tick-btn {
-        position: relative;
         width: 24px;
         height: 14px;
         background: transparent;
@@ -167,8 +211,12 @@
         transition: all 0.15s;
       }
       .ca-tick-btn.has-code .ca-tick-bar {
-        width: 16px;
-        background: rgba(56, 189, 248, 0.7);
+        width: 15px;
+        background: rgba(56, 189, 248, 0.72);
+      }
+      .ca-tick-btn.has-note .ca-tick-bar {
+        width: 17px;
+        background: #34d399;
       }
       .ca-tick-btn.starred .ca-tick-bar {
         width: 18px;
@@ -177,7 +225,7 @@
       }
       .ca-tick-btn.active .ca-tick-bar,
       .ca-tick-btn:hover .ca-tick-bar {
-        width: 20px;
+        width: 21px;
         height: 4px;
         background: #818cf8;
         box-shadow: 0 0 8px rgba(129, 140, 248, 0.8);
@@ -187,15 +235,15 @@
       .ca-drawer {
         position: fixed;
         right: 14px;
-        top: 64px;
-        width: 332px;
-        max-height: calc(100vh - 96px);
-        background: rgba(15, 23, 42, 0.94);
+        top: 52px;
+        width: 344px;
+        max-height: calc(100vh - 76px);
+        background: rgba(15, 23, 42, 0.95);
         backdrop-filter: blur(16px);
         color: #f8fafc;
         border: 1px solid rgba(148, 163, 184, 0.24);
         border-radius: 16px;
-        box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.6);
+        box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.65);
         display: flex;
         flex-direction: column;
         overflow: hidden;
@@ -207,57 +255,60 @@
       }
 
       .ca-header {
-        padding: 13px 14px 10px;
+        padding: 12px 14px 9px;
         border-bottom: 1px solid rgba(148, 163, 184, 0.15);
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
+        gap: 6px;
       }
       .ca-brand {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 7px;
+        min-width: 0;
       }
       .ca-logo {
-        width: 26px;
-        height: 26px;
+        width: 25px;
+        height: 25px;
         border-radius: 7px;
         background: linear-gradient(135deg, #6366f1, #4f46e5);
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 14px;
+        font-size: 13.5px;
+        flex-shrink: 0;
       }
       .ca-title {
         font-size: 13.5px;
         font-weight: 700;
         color: #f8fafc;
       }
-      .ca-badge-platform {
+      .ca-badge-token {
         font-size: 10.5px;
         padding: 1px 6px;
         border-radius: 999px;
         background: rgba(99, 102, 241, 0.18);
         color: #a5b4fc;
         font-weight: 600;
+        white-space: nowrap;
       }
       .ca-icon-btn {
         background: transparent;
         border: none;
         color: #94a3b8;
         cursor: pointer;
-        padding: 4px 7px;
+        padding: 4px 6px;
         border-radius: 6px;
-        font-size: 14px;
+        font-size: 13.5px;
       }
       .ca-icon-btn:hover { background: rgba(148, 163, 184, 0.16); color: #fff; }
 
       .ca-controls {
-        padding: 10px 14px 8px;
+        padding: 9px 13px 8px;
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 7px;
         border-bottom: 1px solid rgba(148, 163, 184, 0.12);
       }
       .ca-search {
@@ -273,7 +324,7 @@
 
       .ca-filters {
         display: flex;
-        gap: 6px;
+        gap: 5px;
       }
       .ca-chip {
         flex: 1;
@@ -281,7 +332,7 @@
         border: 1px solid rgba(148, 163, 184, 0.16);
         color: #94a3b8;
         border-radius: 7px;
-        padding: 4px 6px;
+        padding: 4px 5px;
         font-size: 11.5px;
         font-weight: 600;
         cursor: pointer;
@@ -295,12 +346,13 @@
       }
 
       .ca-list {
-        padding: 10px 12px;
+        padding: 9px 12px;
         overflow-y: auto;
         display: flex;
         flex-direction: column;
         gap: 7px;
-        max-height: calc(100vh - 265px);
+        flex: 1;
+        min-height: 120px;
       }
       .ca-empty {
         padding: 22px 12px;
@@ -329,7 +381,7 @@
         display: flex;
         align-items: flex-start;
         justify-content: space-between;
-        gap: 7px;
+        gap: 6px;
       }
       .ca-turn-num {
         font-size: 11px;
@@ -349,17 +401,60 @@
         line-height: 1.4;
         word-break: break-word;
       }
-      .ca-star-btn {
+      .ca-turn-actions {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        flex-shrink: 0;
+      }
+      .ca-note-btn, .ca-star-btn {
         background: transparent;
         border: none;
         cursor: pointer;
-        font-size: 13px;
-        color: #475569;
-        padding: 0 2px;
-        flex-shrink: 0;
+        font-size: 12.5px;
+        color: #64748b;
+        padding: 1px 3px;
+        border-radius: 4px;
       }
+      .ca-note-btn:hover, .ca-star-btn:hover { color: #e2e8f0; background: rgba(148, 163, 184, 0.14); }
+      .ca-note-btn.has-note { color: #34d399; }
       .ca-star-btn.starred { color: #fbbf24; }
-      .ca-star-btn:hover { transform: scale(1.15); }
+
+      .ca-note-banner {
+        margin-top: 6px;
+        padding: 5px 8px;
+        border-radius: 6px;
+        background: rgba(16, 185, 129, 0.12);
+        border: 1px solid rgba(52, 211, 153, 0.28);
+        color: #a7f3d0;
+        font-size: 11.5px;
+        line-height: 1.4;
+      }
+      .ca-note-editor {
+        margin-top: 6px;
+        display: flex;
+        gap: 5px;
+      }
+      .ca-note-input {
+        flex: 1;
+        background: #020617;
+        border: 1px solid rgba(129, 140, 248, 0.5);
+        border-radius: 6px;
+        padding: 4px 7px;
+        color: #f8fafc;
+        font-size: 11.5px;
+      }
+      .ca-note-input:focus { outline: none; border-color: #34d399; }
+      .ca-note-save {
+        background: #10b981;
+        color: #022c22;
+        border: none;
+        border-radius: 6px;
+        padding: 4px 8px;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+      }
 
       .ca-sub-headings {
         margin-top: 6px;
@@ -378,7 +473,7 @@
       }
       .ca-sub-h:hover { color: #c7d2fe; }
 
-      .ca-code-tags {
+      .ca-meta-tags {
         margin-top: 6px;
         display: flex;
         flex-wrap: wrap;
@@ -394,15 +489,46 @@
         color: #7dd3fc;
         cursor: pointer;
       }
-      .ca-code-tag:hover {
-        background: rgba(14, 165, 233, 0.28);
+      .ca-code-tag:hover { background: rgba(14, 165, 233, 0.28); color: #fff; }
+
+      .ca-feature-tag {
+        font-size: 10.5px;
+        padding: 1.5px 6px;
+        border-radius: 5px;
+        background: rgba(168, 85, 247, 0.15);
+        border: 1px solid rgba(192, 132, 252, 0.28);
+        color: #d8b4fe;
+      }
+
+      /* Quick Prompt Snippets Bar */
+      .ca-prompts {
+        padding: 7px 12px;
+        border-top: 1px solid rgba(148, 163, 184, 0.12);
+        display: flex;
+        gap: 5px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .ca-prompts::-webkit-scrollbar { display: none; }
+      .ca-prompt-pill {
+        background: rgba(30, 41, 59, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        color: #cbd5e1;
+        border-radius: 999px;
+        padding: 3px 9px;
+        font-size: 11px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .ca-prompt-pill:hover {
+        border-color: #818cf8;
         color: #fff;
       }
 
       .ca-footer {
         padding: 9px 12px;
         border-top: 1px solid rgba(148, 163, 184, 0.15);
-        background: rgba(15, 23, 42, 0.96);
+        background: rgba(15, 23, 42, 0.98);
         display: flex;
         align-items: center;
         gap: 6px;
@@ -410,7 +536,7 @@
       .ca-fbtn {
         flex: 1;
         border-radius: 7px;
-        padding: 6px 8px;
+        padding: 6px 6px;
         font-size: 11.5px;
         font-weight: 600;
         cursor: pointer;
@@ -418,9 +544,11 @@
         background: rgba(30, 41, 59, 0.85);
         color: #e2e8f0;
         text-align: center;
+        white-space: nowrap;
       }
       .ca-fbtn:hover { border-color: #818cf8; color: #fff; }
       .ca-fbtn.primary {
+        flex: 1.25;
         background: linear-gradient(135deg, #6366f1, #4f46e5);
         border-color: transparent;
         color: #fff;
@@ -455,7 +583,7 @@
           <div class="ca-brand">
             <div class="ca-logo">⚓</div>
             <span class="ca-title">ChatAnchor</span>
-            <span class="ca-badge-platform" id="ca-platform-name"></span>
+            <span class="ca-badge-token" id="ca-token-badge" title="当前会话预估上下文 Token 用量">~0 tokens</span>
           </div>
           <div>
             <button class="ca-icon-btn" id="ca-btn-top" title="回到第一轮">↑</button>
@@ -465,7 +593,7 @@
         </div>
 
         <div class="ca-controls">
-          <input type="text" class="ca-search" id="ca-search-input" placeholder="搜索提示词、AI 回复或代码语言…" />
+          <input type="text" class="ca-search" id="ca-search-input" placeholder="搜索提问、AI 回复、个人批注或代码语言…" />
           <div class="ca-filters">
             <button class="ca-chip active" data-filter="all" id="ca-chip-all">全部 (0)</button>
             <button class="ca-chip" data-filter="starred" id="ca-chip-starred">⭐ 收藏 (0)</button>
@@ -475,9 +603,12 @@
 
         <div class="ca-list" id="ca-turn-list"></div>
 
+        <div class="ca-prompts" id="ca-prompts-bar"></div>
+
         <div class="ca-footer">
-          <button class="ca-fbtn primary" id="ca-btn-copy-md" title="将当前筛选的对话复制为干净的 Markdown">📋 复制 MD</button>
-          <button class="ca-fbtn" id="ca-btn-dl-md" title="下载 .md 文件">⬇ 下载 .md</button>
+          <button class="ca-fbtn primary" id="ca-btn-copy-md" title="复制当前筛选对话为干净的 Markdown">📋 复制 MD</button>
+          <button class="ca-fbtn" id="ca-btn-dl-md" title="下载 .md 笔记文件">⬇ .md</button>
+          <button class="ca-fbtn" id="ca-btn-dl-json" title="导出 OpenAI 兼容 JSON 数据集">{} .json</button>
         </div>
       </div>
 
@@ -491,15 +622,14 @@
     const railEl = shadow.getElementById('ca-rail');
     const ticksEl = shadow.getElementById('ca-ticks');
     const drawerEl = shadow.getElementById('ca-drawer');
-    const platformNameEl = shadow.getElementById('ca-platform-name');
+    const tokenBadgeEl = shadow.getElementById('ca-token-badge');
     const searchInputEl = shadow.getElementById('ca-search-input');
     const turnListEl = shadow.getElementById('ca-turn-list');
+    const promptsBarEl = shadow.getElementById('ca-prompts-bar');
     const chipAllEl = shadow.getElementById('ca-chip-all');
     const chipStarredEl = shadow.getElementById('ca-chip-starred');
     const chipCodeEl = shadow.getElementById('ca-chip-code');
     const toastEl = shadow.getElementById('ca-toast');
-
-    platformNameEl.textContent = adapter.name;
 
     function showToast(msg) {
       if (toastTimer) clearTimeout(toastTimer);
@@ -513,6 +643,12 @@
     function persistStars() {
       if (typeof opts.onStarsChange === 'function') {
         opts.onStarsChange(Array.from(starredIds));
+      }
+    }
+
+    function persistNotes() {
+      if (typeof opts.onNotesChange === 'function') {
+        opts.onNotesChange(Object.assign({}, notesMap));
       }
     }
 
@@ -553,6 +689,12 @@
       }
     }
 
+    function getTotalTokens() {
+      return turns.reduce(function (sum, t) {
+        return sum + (t.estimatedTokens || 0);
+      }, 0);
+    }
+
     function getFilteredTurns() {
       const q = searchQuery.trim().toLowerCase();
       return turns.filter(function (t) {
@@ -562,9 +704,37 @@
           const codeLangMatch = t.codeBlocks.some(function (cb) {
             return cb.lang.toLowerCase().indexOf(q) !== -1;
           });
-          if (t.searchText.indexOf(q) === -1 && !codeLangMatch) return false;
+          const noteText = String(notesMap[t.turnId] || '').toLowerCase();
+          if (t.searchText.indexOf(q) === -1 && noteText.indexOf(q) === -1 && !codeLangMatch) {
+            return false;
+          }
         }
         return true;
+      });
+    }
+
+    function renderPromptTemplates() {
+      if (settings.showPromptBar === false) {
+        promptsBarEl.classList.add('ca-hidden');
+        return;
+      }
+      promptsBarEl.classList.remove('ca-hidden');
+      promptsBarEl.innerHTML = '';
+      Core.DEFAULT_PROMPT_TEMPLATES.forEach(function (tpl) {
+        const btn = document.createElement('button');
+        btn.className = 'ca-prompt-pill';
+        btn.textContent = tpl.label;
+        btn.title = '点击填入输入框：' + tpl.text;
+        btn.addEventListener('click', async function () {
+          const injected = injectPromptIntoPageInput(adapter, tpl.text);
+          if (injected) {
+            showToast('⚡ 已填入追问指令到输入框');
+          } else {
+            await navigator.clipboard.writeText(tpl.text);
+            showToast('📋 已复制追问模板到剪贴板');
+          }
+        });
+        promptsBarEl.appendChild(btn);
       });
     }
 
@@ -572,7 +742,9 @@
       syncVisibility();
       if (!settings.enabled || turns.length === 0) return;
 
-      // Update filter counts
+      tokenBadgeEl.textContent = Core.formatTokenCount(getTotalTokens());
+      renderPromptTemplates();
+
       const starCount = turns.filter(function (t) {
         return starredIds.has(t.turnId);
       }).length;
@@ -584,16 +756,18 @@
       chipStarredEl.textContent = '⭐ 收藏 (' + starCount + ')';
       chipCodeEl.textContent = '💻 含代码 (' + codeTurnCount + ')';
 
-      // Render collapsed minimap ticks
+      // Collapsed minimap ticks
       ticksEl.innerHTML = '';
       turns.forEach(function (t) {
         const btn = document.createElement('button');
         const classes = ['ca-tick-btn'];
         if (t.index === activeTurnIndex) classes.push('active');
         if (starredIds.has(t.turnId)) classes.push('starred');
-        if (t.codeBlocks.length > 0) classes.push('has-code');
+        else if (notesMap[t.turnId]) classes.push('has-note');
+        else if (t.codeBlocks.length > 0) classes.push('has-code');
         btn.className = classes.join(' ');
-        btn.title = '#' + t.index + ' ' + t.promptTitle;
+        const noteSuffix = notesMap[t.turnId] ? ' [📝 ' + notesMap[t.turnId] + ']' : '';
+        btn.title = '#' + t.index + ' ' + t.promptTitle + noteSuffix;
         btn.innerHTML = '<span class="ca-tick-bar"></span>';
         btn.addEventListener('click', function () {
           jumpToElement(t.userEl, t.index);
@@ -601,7 +775,7 @@
         ticksEl.appendChild(btn);
       });
 
-      // Render expanded drawer cards
+      // Expanded drawer cards
       const visibleTurns = getFilteredTurns();
       turnListEl.innerHTML = '';
 
@@ -615,15 +789,32 @@
         card.className = 'ca-turn' + (t.index === activeTurnIndex ? ' active' : '');
 
         const isStarred = starredIds.has(t.turnId);
+        const noteText = notesMap[t.turnId] || '';
+        const isEditingNote = editingNoteTurnId === t.turnId;
+
         let html = `
           <div class="ca-turn-top">
             <span class="ca-turn-num">#${t.index}</span>
             <span class="ca-turn-title">${escapeHtml(t.promptTitle)}</span>
-            <button class="ca-star-btn ${isStarred ? 'starred' : ''}" data-star="${escapeHtml(t.turnId)}" title="收藏/标记本轮重点">
-              ${isStarred ? '★' : '☆'}
-            </button>
+            <span class="ca-turn-actions">
+              <button class="ca-note-btn ${noteText ? 'has-note' : ''}" data-note-toggle="${escapeHtml(t.turnId)}" title="添加/编辑本轮批注">✎</button>
+              <button class="ca-star-btn ${isStarred ? 'starred' : ''}" data-star="${escapeHtml(t.turnId)}" title="收藏本轮重点">
+                ${isStarred ? '★' : '☆'}
+              </button>
+            </span>
           </div>
         `;
+
+        if (isEditingNote) {
+          html += `
+            <div class="ca-note-editor">
+              <input type="text" class="ca-note-input" value="${escapeHtml(noteText)}" placeholder="输入批注（留空保存即删除）…" />
+              <button class="ca-note-save" data-note-save="true">保存</button>
+            </div>
+          `;
+        } else if (noteText) {
+          html += `<div class="ca-note-banner">📝 ${escapeHtml(noteText)}</div>`;
+        }
 
         if (settings.showHeadings && t.headings.length > 0) {
           const subItems = t.headings.slice(0, 4).map(function (h, hIdx) {
@@ -638,32 +829,85 @@
           html += '<div class="ca-sub-headings">' + subItems.join('') + '</div>';
         }
 
+        const pillParts = [];
+        if (t.hasThinking) {
+          pillParts.push('<span class="ca-feature-tag" title="包含深度思考推理过程">💭 思考链</span>');
+        }
+        if (t.hasMath) {
+          pillParts.push('<span class="ca-feature-tag" title="包含 LaTeX 数学公式">∑ 公式</span>');
+        }
         if (settings.showCodeBadges && t.codeBlocks.length > 0) {
-          const tags = t.codeBlocks.slice(0, 4).map(function (cb, cIdx) {
-            return (
+          t.codeBlocks.slice(0, 4).forEach(function (cb, cIdx) {
+            pillParts.push(
               '<span class="ca-code-tag" data-code-idx="' +
-              cIdx +
-              '" title="点击直接复制该代码块">' +
-              escapeHtml(cb.lang.toUpperCase()) +
-              ' · ' +
-              cb.lines +
-              '行</span>'
+                cIdx +
+                '" title="点击直接复制该代码块">' +
+                escapeHtml(cb.lang.toUpperCase()) +
+                ' · ' +
+                cb.lines +
+                '行</span>'
             );
           });
-          html += '<div class="ca-code-tags">' + tags.join('') + '</div>';
+        }
+        if (pillParts.length > 0) {
+          html += '<div class="ca-meta-tags">' + pillParts.join('') + '</div>';
         }
 
         card.innerHTML = html;
 
+        if (isEditingNote) {
+          const noteInput = card.querySelector('.ca-note-input');
+          const saveNote = function () {
+            const val = (noteInput.value || '').trim();
+            if (val) {
+              notesMap[t.turnId] = val;
+            } else {
+              delete notesMap[t.turnId];
+            }
+            editingNoteTurnId = null;
+            persistNotes();
+            renderUI();
+          };
+          noteInput.addEventListener('click', function (e) {
+            e.stopPropagation();
+          });
+          noteInput.addEventListener('keydown', function (e) {
+            e.stopPropagation();
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              saveNote();
+            } else if (e.key === 'Escape') {
+              editingNoteTurnId = null;
+              renderUI();
+            }
+          });
+          card.querySelector('[data-note-save]').addEventListener('click', function (e) {
+            e.stopPropagation();
+            saveNote();
+          });
+          setTimeout(function () {
+            try {
+              noteInput.focus();
+            } catch (_err) {
+              // Ignore
+            }
+          }, 10);
+        }
+
         card.addEventListener('click', async function (ev) {
+          const noteBtn = ev.target.closest ? ev.target.closest('[data-note-toggle]') : null;
+          if (noteBtn) {
+            ev.stopPropagation();
+            editingNoteTurnId = editingNoteTurnId === t.turnId ? null : t.turnId;
+            renderUI();
+            return;
+          }
+
           const starBtn = ev.target.closest ? ev.target.closest('[data-star]') : null;
           if (starBtn) {
             ev.stopPropagation();
-            if (starredIds.has(t.turnId)) {
-              starredIds.delete(t.turnId);
-            } else {
-              starredIds.add(t.turnId);
-            }
+            if (starredIds.has(t.turnId)) starredIds.delete(t.turnId);
+            else starredIds.add(t.turnId);
             persistStars();
             renderUI();
             return;
@@ -702,18 +946,28 @@
       });
     }
 
-    function buildMarkdownPayload(customMode) {
+    function getExportOptions(customMode) {
       const exportMode =
         customMode ||
         (activeFilter === 'starred' ? 'starred' : activeFilter === 'code' ? 'code_only' : 'all');
-      return Core.exportToMarkdown(turns, {
+      return {
         mode: exportMode,
+        thinkingMode: settings.thinkingMode || 'collapsible',
         starredIds: Array.from(starredIds),
+        notesMap: notesMap,
         title: document.title || (turns[0] && turns[0].promptTitle) || 'AI Conversation',
         platform: adapter.name,
         url: location.href,
         includeFrontmatter: settings.includeFrontmatter
-      });
+      };
+    }
+
+    function buildMarkdownPayload(customMode) {
+      return Core.exportToMarkdown(turns, getExportOptions(customMode));
+    }
+
+    function buildJsonPayload(customMode) {
+      return Core.exportToJson(turns, getExportOptions(customMode));
     }
 
     function updateActiveTurnOnScroll() {
@@ -730,11 +984,12 @@
       }
       if (bestIdx !== activeTurnIndex) {
         activeTurnIndex = bestIdx;
-        renderUI();
+        if (!editingNoteTurnId) renderUI();
       }
     }
 
     function rescan() {
+      if (editingNoteTurnId) return; // Don't disrupt active note typing
       turns = Core.parseConversation(containerEl, {
         adapter: adapter,
         hostname: hostname
@@ -764,7 +1019,6 @@
       scanTimer = setTimeout(rescan, 260);
     }
 
-    // Event bindings inside Shadow DOM
     shadow.getElementById('ca-btn-expand').addEventListener('click', function () {
       isExpanded = true;
       renderUI();
@@ -812,11 +1066,18 @@
       const md = buildMarkdownPayload();
       const dateStr = new Date().toISOString().slice(0, 10);
       const slug = adapter.id + '-chat-' + dateStr + '.md';
-      downloadTextFile(slug, md);
+      downloadTextFile(slug, md, 'text/markdown;charset=utf-8');
       showToast('⬇ 已导出 ' + slug);
     });
 
-    // Global keyboard shortcuts (Alt+K toggle drawer, Alt+Up/Down jump turns)
+    shadow.getElementById('ca-btn-dl-json').addEventListener('click', function () {
+      const jsonStr = buildJsonPayload();
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const slug = adapter.id + '-chat-' + dateStr + '.json';
+      downloadTextFile(slug, jsonStr, 'application/json;charset=utf-8');
+      showToast('⬇ 已导出 JSON 数据集 ' + slug);
+    });
+
     function onKeyDown(ev) {
       if (!settings.enabled || turns.length === 0) return;
       if (ev.altKey && (ev.key === 'k' || ev.key === 'K')) {
@@ -839,7 +1100,6 @@
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('scroll', updateActiveTurnOnScroll, { passive: true });
 
-    // Observe dynamic streaming messages & SPA route changes
     const observeRoot = containerEl === document ? document.body : containerEl;
     if (observeRoot && typeof MutationObserver !== 'undefined') {
       observer = new MutationObserver(function (mutations) {
@@ -871,6 +1131,9 @@
       exportMarkdown: function (mode) {
         return buildMarkdownPayload(mode);
       },
+      exportJson: function (mode) {
+        return buildJsonPayload(mode);
+      },
       getStats: function () {
         const codeCount = turns.reduce(function (sum, t) {
           return sum + t.codeBlocks.length;
@@ -879,7 +1142,9 @@
           platform: adapter.name,
           turns: turns.length,
           starred: Array.from(starredIds).length,
-          codeBlocks: codeCount
+          notes: Object.keys(notesMap).length,
+          codeBlocks: codeCount,
+          estimatedTokens: getTotalTokens()
         };
       },
       destroy: function () {

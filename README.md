@@ -1,14 +1,15 @@
 <div align="center">
   <img src="icons/logo.svg" width="84" height="84" alt="ChatAnchor Logo" />
-  <h1>ChatAnchor</h1>
-  <p><strong>AI 长对话侧边悬浮目录导航、重点收藏与干净 Markdown 导出浏览器插件</strong></p>
+  <h1>ChatAnchor <code>v1.1</code></h1>
+  <p><strong>AI 长对话侧边悬浮目录导航、轮次批注与公式/思考链无损导出浏览器插件</strong></p>
   <p>
-    支持 ChatGPT · Claude · DeepSeek · Gemini · Kimi · 通义千问 · 豆包 · Grok | 零依赖 · 100% 本地运行
+    13+ 主流 AI 平台 + 自建站点一键挂载 · KaTeX 公式与思考链导出 · 实时 Token 估算 · Markdown &amp; JSON 数据集导出
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Manifest-V3-6366f1?style=flat-square" alt="Manifest V3" />
-    <img src="https://img.shields.io/badge/Dependencies-Zero-4f46e5?style=flat-square" alt="Zero Dependencies" />
-    <img src="https://img.shields.io/badge/Platforms-8%2B%20AI%20Chats-312e81?style=flat-square" alt="8+ AI Platforms" />
+    <img src="https://img.shields.io/badge/Version-v1.1.0-6366f1?style=flat-square" alt="v1.1.0" />
+    <img src="https://img.shields.io/badge/Manifest-V3-4f46e5?style=flat-square" alt="Manifest V3" />
+    <img src="https://img.shields.io/badge/Platforms-13%2B%20AI%20Chats-312e81?style=flat-square" alt="13+ AI Platforms" />
+    <img src="https://img.shields.io/badge/Dependencies-Zero-0f172a?style=flat-square" alt="Zero Dependencies" />
     <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
   </p>
 </div>
@@ -17,33 +18,32 @@
 
 ## 为什么需要 ChatAnchor？
 
-当你在 **ChatGPT、Claude、DeepSeek 或 Gemini** 中进行深度代码重构、论文研读或架构设计时，对话往往长达二三十轮：
+当你在 **ChatGPT、Claude、DeepSeek、Gemini、Kimi 或元宝** 中进行深度代码重构、数学推导或架构设计时，对话动辄二三十轮：
 
-- **上下翻找极其痛苦**：主流 AI 网页均缺少原生的「对话轮次大纲 / 侧边目录」，想找回 15 轮之前某段 SQL 或架构结论只能疯狂滚轮。
-- **复制导出杂乱无章**：直接全选复制网页内容会混入大量 `Copy code`、`Edit` 按钮文字和破碎的表格格式，很难直接归档到 Obsidian、Notion 或 GitHub 文档中。
+- **上下翻找极其耗时**：主流 AI 网页普遍缺少原生的「轮次大纲目录」，很难快速定位 15 轮之前的某段核心代码或结论。
+- **复制公式与思考链乱码频发**：直接复制网页上的数学公式会出现 KaTeX 双重字符粘连（如 `E=mc2E = mc^2`），而 DeepSeek-R1 / Claude / o3 等推理模型的超长「深度思考过程」也会跟正文混在一起难以归档。
 
-**ChatAnchor** 在 AI 聊天页面右侧注入一个极简、零干扰的 **Shadow-DOM 悬浮迷你刻度条与毛玻璃大纲抽屉**：
+**ChatAnchor** 在聊天页面右侧挂载一个零干扰的 **Shadow-DOM 悬浮迷你刻度条与毛玻璃大纲抽屉**，一站式解决长对话定位、重点批注与高质量知识归档：
 
-![ChatAnchor Interactive Demo](docs/demo-preview.png)
+![ChatAnchor v1.1 Interactive Demo](docs/demo-preview.png)
 
 ---
 
-## 核心特性
+## v1.1 全新升级亮点
 
-- **多平台开箱即用**
-  - 原生适配 **ChatGPT** (`chatgpt.com`)、**Claude** (`claude.ai`)、**DeepSeek** (`chat.deepseek.com`)、**Google Gemini** (`gemini.google.com`)、**Kimi** (`kimi.com` / `kimi.moonshot.cn`)、**通义千问 / Qwen**、**豆包** 与 **Grok**。
-- **双形态极简悬浮交互**
-  - **迷你刻度条模式（Minimap Rail）**：默认仅在屏幕右边缘显示几像素宽的刻度线（普通轮次为灰白、含代码轮次为天蓝、星标轮次为亮金色、当前阅读位置自动高亮跟随），绝不遮挡正文。
-  - **大纲抽屉模式（Outline Drawer）**：点击按钮或按 `Alt+K` 展开，完整展示每轮提问摘要、AI 回复内的 `H1–H4` 子章节标题（点击直接平滑定位到具体小节）以及代码块胶囊标签。
-- **重点星标 & 实时检索 & 代码秒提取**
-  - 支持对关键轮次点亮 **★ 星标**（按会话 URL 自动持久化保存在浏览器本地），一键切换 `全部` / `⭐ 收藏` / `💻 含代码` 视图。
-  - 点击目录卡片上的蓝色代码胶囊（如 `PYTHON · 23行`、`SQL · 16行`），无需滚动页面即可**一键复制对应代码块**。
-- **干净的 GitHub-Flavored Markdown 导出**
-  - 内置零依赖 DOM 转 GFM Markdown 序列化器：自动剔除网页端 `Copy code` 等 UI 按钮噪音，精准还原多级标题、带语言标识的代码块、Markdown 管道表格、嵌套列表与引用块，并可选附带 Obsidian/Notion 友好的 YAML Frontmatter。
-  - 支持导出**完整对话**、**仅星标轮次**或**仅汇总全部代码块**（一键复制或下载 `.md` 文件）。
-- **效率键盘快捷键**
-  - `Alt + K`：快速展开 / 收起右侧大纲抽屉
-  - `Alt + ↑` / `Alt + ↓`：在相邻对话轮次之间上下秒跳
+- **13+ 主流 AI 平台自动生效 + 自建站点一键挂载**
+  - 原生适配 **ChatGPT**、**Claude**、**DeepSeek**、**Google Gemini**、**Kimi**、**通义千问 / Qwen**、**豆包**、**腾讯元宝**、**智谱清言**、**Perplexity**、**Grok**、**Poe** 与 **Mistral Le Chat**。
+  - 对于本地或团队私有部署的 AI 界面（如 `OpenWebUI`、`LobeChat`、`Dify`、`localhost`），无需申请宽泛的全局网页权限，点击工具栏弹窗 **「在此页挂载目录」** 即可按需注入生效。
+- **KaTeX / MathJax 数学公式无重影还原**
+  - 自动从渲染后的 DOM 中提取原始 TeX 表达式并还原为标准的 `$...$` 与 `$$...$$` LaTeX 语法，彻底告别复制公式时的视觉层字符重影。
+- **推理模型「深度思考链」智能识别与三种导出策略**
+  - 自动识别 DeepSeek-R1、Claude Extended Thinking、ChatGPT Thinking 等推理块并标记 `💭 思考链` 标签，支持导出为 **`<details>` 折叠块**（默认）、**仅保留纯净正文**（自动剥离思考过程）或**引用块展开**。
+- **单轮个人批注（`✎`）与星标收藏（`★`）**
+  - 可在任意对话轮次上直接添加个人总结批注（按会话 URL 本地自动持久化，支持大纲关键词检索，并在导出 Markdown 时自动生成 `> 📝 **个人批注**` 高亮提示块）。
+- **实时上下文 Token 估算 + 快捷追问指令栏 + JSON 数据集导出**
+  - 抽屉顶部实时显示混合中英文/代码的预估上下文用量（如 `~1.2k tokens`），方便把控长上下文衰减时机。
+  - 底部内置一键快捷追问胶囊（总结核心结论、输出完整无省略代码、检查并发与边界 Bug 等），点击直接填入网页输入框。
+  - 除干净的 GFM Markdown（`.md`）外，新增 **OpenAI 兼容 JSON 数据集（`.json`）** 一键导出，方便开发者沉淀评测样本或微调语料。
 
 ---
 
@@ -51,57 +51,32 @@
 
 ### 1. 免安装在线交互实验室
 
-访问在线演示页：**https://monodykiu-ops.github.io/chat-anchor/demo/** （或直接双击本地仓库中的 [`demo/index.html`](demo/index.html)），即可直接体验完整的悬浮目录跳转、星标过滤、新追问实时热更新与 Markdown 导出预览。
+直接访问：**https://monodykiu-ops.github.io/chat-anchor/demo/** （或双击本地 [`demo/index.html`](demo/index.html)），即可在线体验轮次批注、公式/思考链导出对比、快捷追问注入与 JSON 导出。
 
 ### 2. 30 秒安装到 Chrome / Edge / Brave / Arc
 
-本项目采用 **零构建（Zero-Build）** 架构，无需安装 Node 依赖或编译打包：
-
-1. 克隆仓库（或从 [Releases](https://github.com/monodykiu-ops/chat-anchor/releases) 下载 `chat-anchor-v1.0.0.zip` 解压）：
-   ```bash
-   git clone https://github.com/monodykiu-ops/chat-anchor.git
-   ```
-2. 打开浏览器扩展管理页：
-   - Chrome：`chrome://extensions/`
-   - Edge：`edge://extensions/`
-   - Brave：`brave://extensions/`
+1. 从 [Releases](https://github.com/monodykiu-ops/chat-anchor/releases) 下载最新的 `chat-anchor-v1.1.0.zip` 解压（或 `git clone https://github.com/monodykiu-ops/chat-anchor.git`）。
+2. 打开浏览器扩展管理页：`chrome://extensions/` 或 `edge://extensions/`。
 3. 开启右上角 **「开发者模式 (Developer mode)」**。
 4. 点击左上角 **「加载已解压的扩展程序 (Load unpacked)」**，选择包含 `manifest.json` 的 `chat-anchor` 根目录即可。
 
 ---
 
-## 项目结构
+## 键盘快捷键
 
-```text
-chat-anchor/
-├── manifest.json                  # Chrome / Edge Manifest V3 扩展配置（最小权限，零联网）
-├── src/
-│   ├── core/
-│   │   └── chat-parser.js         # 多平台适配器、对话轮次解析与 DOM -> GFM Markdown 导出引擎
-│   ├── ui/
-│   │   └── anchor-dock.js         # Shadow-DOM 悬浮迷你刻度条与毛玻璃目录抽屉组件
-│   ├── background/
-│   │   └── service-worker.js      # 默认配置初始化与状态角标同步
-│   ├── content/
-│   │   └── content.js             # SPA 路由监听、跨刷新星标存储与弹窗通信桥接
-│   └── popup/
-│       ├── popup.html             # 工具栏弹窗（当前会话统计、一键导出、偏好开关）
-│       ├── popup.css              # 靛蓝深色主题样式
-│       └── popup.js               # 弹窗交互控制器
-├── demo/
-│   └── index.html                 # 独立交互式长对话演示页（可直接托管至 GitHub Pages）
-├── icons/                         # 矢量 Logo 与 16/32/48/128 超采样 PNG 图标
-├── scripts/
-│   ├── generate_icons.py          # 纯 Python 标准库图标生成脚本
-│   └── package_release.py         # Manifest V3 校验与 Release ZIP 打包脚本
-├── tests/
-│   ├── test_parser.js             # 核心解析与 Markdown 序列化单元测试
-│   └── test-runner.html           # 浏览器端测试与 V8 全量语法校验运行器
-└── .github/workflows/ci.yml       # GitHub Actions 持续集成测试与自动打包
-```
+- `Alt + K`：快速展开 / 收起右侧毛玻璃大纲抽屉
+- `Alt + ↑` / `Alt + ↓`：在相邻对话轮次之间上下平滑跳转
 
 ---
 
-## 开源协议
+## 开发与测试
 
-基于 [MIT License](LICENSE) 开源，欢迎 Star、Fork 或提交 PR 适配更多 AI 平台！
+```bash
+# 运行核心解析、公式提取与导出单元测试
+node tests/test_parser.js
+
+# 校验 Manifest V3 并生成 dist/ 扩展发布包
+python scripts/package_release.py
+```
+
+详细版本迭代记录请参阅 [CHANGELOG.md](CHANGELOG.md)。本项目基于 [MIT License](LICENSE) 开源。

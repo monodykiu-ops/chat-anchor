@@ -1,7 +1,7 @@
 {
   "name": "chat-anchor",
-  "version": "1.0.0",
-  "description": "Floating turn outline, minimap rail, code extractor, and clean GFM Markdown exporter for ChatGPT, Claude, DeepSeek, Gemini, Kimi, and Qwen (Manifest V3, zero dependencies).",
+  "version": "1.1.0",
+  "description": "Floating turn outline, minimap rail, turn annotations, KaTeX/Thinking-aware GFM Markdown & JSON exporter for 13+ AI platforms (Manifest V3, zero dependencies).",
   "private": false,
   "license": "MIT",
   "main": "src/core/chat-parser.js",
@@ -19,6 +19,7 @@
     "deepseek",
     "gemini",
     "kimi",
+    "perplexity",
     "markdown-exporter",
     "table-of-contents",
     "ai-tools"

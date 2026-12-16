@@ -1,5 +1,5 @@
 /**
- * ChatAnchor Background Service Worker (Manifest V3)
+ * ChatAnchor Background Service Worker v1.1.0 (Manifest V3)
  * Initializes default settings and manages extension badge state.
  */
 'use strict';
@@ -9,13 +9,18 @@ const DEFAULT_SETTINGS = {
   defaultExpanded: false,
   showHeadings: true,
   showCodeBadges: true,
-  includeFrontmatter: true
+  showPromptBar: true,
+  includeFrontmatter: true,
+  thinkingMode: 'collapsible' // 'collapsible' | 'exclude' | 'inline'
 };
 
 chrome.runtime.onInstalled.addListener(async function () {
   const existing = await chrome.storage.local.get('settings');
   if (!existing.settings) {
     await chrome.storage.local.set({ settings: DEFAULT_SETTINGS });
+  } else {
+    const merged = Object.assign({}, DEFAULT_SETTINGS, existing.settings);
+    await chrome.storage.local.set({ settings: merged });
   }
 });
 

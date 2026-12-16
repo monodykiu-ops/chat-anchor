@@ -11,6 +11,7 @@ import zipfile
 INCLUDE_PATHS = [
     "manifest.json",
     "LICENSE",
+    "CHANGELOG.md",
     "README.md",
     "icons/icon16.png",
     "icons/icon32.png",
